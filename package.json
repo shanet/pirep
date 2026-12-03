@@ -11,7 +11,7 @@
   },
   "version": "0.1.0",
   "devDependencies": {
-    "eslint": "^10.14.0",
+    "eslint": "^10.16.0",
     "stylelint": "^17.16.0",
     "stylelint-config-twbs-bootstrap": "^16.1.0",
     "stylelint-order": "^8.1.2"
