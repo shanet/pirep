@@ -14,8 +14,14 @@
     Sentry.init({
       dsn: '<%= Rails.application.credentials.sentry_dsn_frontend %>',
 
-      // Filter out the annoying "fetch is aborted" errors Safari throws when moving around the map
-      ignoreErrors: ['AbortError: Fetch is aborted'],
+      ignoreErrors: [
+        // Filter out the annoying "fetch is aborted" errors Safari throws when moving around the map
+        'AbortError: Fetch is aborted',
+
+        // Turnstile client execution (300xxx) and challenge failure (600xxx) errors are typically caused by bots failing the challenge
+        // Other error codes indicate configuration problems on our end so those should still be reported
+        /\[Cloudflare Turnstile\] Error: (300|600)\d{3}\b/,
+      ],
     });
 
     <% if current_user %>
