@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_27_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -107,6 +107,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_000100) do
     t.text "wifi"
     t.index ["code"], name: "index_airports_on_code", unique: true
     t.index ["featured_photo_id"], name: "index_airports_on_featured_photo_id"
+    t.index ["icao_code"], name: "index_airports_on_icao_code"
   end
 
   create_table "comments", id: :uuid, default: -> { "public.gen_random_uuid()" }, force: :cascade do |t|
@@ -356,6 +357,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_000100) do
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["ip_address"], name: "index_users_on_ip_address", unique: true
     t.index ["name"], name: "index_users_on_name", unique: true
+    t.index ["points"], name: "index_users_on_points_positive", order: :desc, where: "(points > 0)"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["type", "created_at"], name: "index_users_on_type_and_created_at_unreviewed", order: { created_at: :desc }, where: "(reviewed_at IS NULL)"
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
@@ -372,6 +374,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_27_000100) do
     t.datetime "reverted_at"
     t.datetime "reviewed_at", precision: nil
     t.string "whodunnit"
+    t.index ["item_type", "airport_id"], name: "index_versions_on_item_type_and_airport_id"
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
   end
 
