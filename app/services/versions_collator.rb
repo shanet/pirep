@@ -7,14 +7,16 @@ class VersionsCollator
 
   # Combine versions created in a short time period into one version to make for a more comphrensive and useful history display
   def collate!
-    # Only consider versions from the previous day so we're not attempting to collate possibly an entire lengthy history
-    cursor = @record.versions.where('created_at > ?', 1.day.ago).lock!.each
-    return if cursor.size == 0 # rubocop:disable Style/ZeroLengthPredicate
-
-    version = cursor.next
-    batch = [(version.event == 'update' ? version : nil)].compact
-
     ActiveRecord::Base.transaction do
+      # Only consider versions from the previous day so we're not attempting to collate possibly an entire lengthy history
+      # The versions must be loaded inside the transaction so their locks are held until collation is done. Otherwise, an action
+      # could be created referencing a version after its actions were reassigned but before it's deleted.
+      cursor = @record.versions.where('created_at > ?', 1.day.ago).lock!.each
+      return if cursor.size == 0 # rubocop:disable Style/ZeroLengthPredicate
+
+      version = cursor.next
+      batch = [(version.event == 'update' ? version : nil)].compact
+
       loop do
         version = cursor.next
 
