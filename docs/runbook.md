@@ -122,6 +122,15 @@ Due to the heavy amount of processing required to generate new charts, a standal
 
 The `EcsTaskRunnerJob` job will start a standalone ECS task which has its command overridden to run `scripts/master_data_importer.rb`. Note that generating map tiles will take 12+ hours even with the increased resources this task has. Progress can be monitored through a combination of CloudWatch logs and running `htop` in the container to ensure the `gdal` process is running and consuming the expected amount of CPU. Finally, this task will update the `FaaDataCycle` with the new data cycle for each product to start using it on the other containers.
 
+## Content Packs
+
+To manually generate new content packs:
+
+1. `rails ssh`
+2. `rails c` then `EcsTaskRunnerJob.perform_now('pirep-production-content_packs')`
+
+Content pack creation is otherwise a cron job configured in `good_job.rb`.
+
 ## Terraform
 
 Terraform is used for all AWS configuration and lives in this repository under the `terraform/` directory. The structure of this directory is as follows:
