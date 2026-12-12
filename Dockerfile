@@ -25,6 +25,7 @@ RUN apt-get install --yes --no-install-recommends \
   libpq-dev \
   libvips \
   nano \
+  tzdata-legacy \
   unzip
 
 # Install Postgres client

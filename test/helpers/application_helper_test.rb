@@ -15,6 +15,14 @@ class ApplicationTest < ActionView::TestCase
     assert_equal timezone, format_timestamp(Time.zone.now, format: '%Z'), 'Timestamp not in user\'s timezone'
   end
 
+  test 'format timestamp falls back on invalid timezones' do
+    assert_equal 'UTC', format_timestamp(Time.zone.now, format: '%Z', timezone: 'Not/A_Timezone'), 'Timestamp did not fall back to UTC for invalid timezone'
+
+    @current_user = create(:known, timezone: 'America/New_York')
+    timezone = (Time.now(in: TZInfo::Timezone.get('America/New_York')).dst? ? 'EDT' : 'EST')
+    assert_equal timezone, format_timestamp(Time.zone.now, format: '%Z', timezone: 'Not/A_Timezone'), 'Timestamp did not fall back to user\'s timezone for invalid timezone'
+  end
+
   test 'does not allow XSS in markdown' do
     markdown = render_markdown('<script>alert("uh oh!")</script>')
     assert_not markdown.include?('script'), 'Markdown rendering let script tags through'

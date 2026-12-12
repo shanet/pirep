@@ -18,7 +18,9 @@ module ApplicationHelper
   end
 
   def format_timestamp(timestamp, format: nil, timezone: nil)
-    timestamp = timestamp&.in_time_zone(timezone || current_user&.timezone.presence || Rails.configuration.time_zone)
+    # Skip over unknown timezones (such as legacy IANA aliases missing from the system's timezone database) rather than raising
+    timezone = [timezone, current_user&.timezone].find {|zone| zone.present? && ActiveSupport::TimeZone[zone]} || Rails.configuration.time_zone
+    timestamp = timestamp&.in_time_zone(timezone)
     return timestamp&.strftime(format || '%F %T %Z')
   end
 
