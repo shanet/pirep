@@ -19,6 +19,7 @@ export default [{
           const: { after: true },
           do: { after: true },
           else: { after: true },
+          finally: { after: true },
           from: { after: true },
           import: { after: true },
           return: { after: true },

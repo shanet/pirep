@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import fs from 'node:fs';
-import puppeteer from 'puppeteer-core';
+import puppeteer, {ProtocolError} from 'puppeteer-core';
 
 const TIMEOUT = 300000; // Give a long 5 minute timeout for slow software-based WebGL rendering
 const RETRY_LIMIT = 3;
@@ -20,8 +20,10 @@ async function main() {
     let retries = 0;
 
     while(retries < RETRY_LIMIT) {
+      let page;
+
       try {
-        const page = await browser.newPage();
+        page = await browser.newPage();
 
         await page.goto(pdf['url'], {waitUntil: 'networkidle0', timeout: TIMEOUT});
 
@@ -38,7 +40,7 @@ async function main() {
         break;
       } catch(error) {
         // Puppeteer seems to be kind of flaky with rendering pages as PDFs so try a few times with a browser restart for good measure before giving up
-        if(error instanceof puppeteer.ProtocolError && retries <= RETRY_LIMIT) {
+        if(error instanceof ProtocolError && retries <= RETRY_LIMIT) {
           console.error(`Failed to render PDF for ${pdf['url']}, retrying (attempt ${retries + 1})`);
           retries++;
 
@@ -51,6 +53,10 @@ async function main() {
         console.error(`Failed to render PDF for ${pdf['url']}, giving up`);
         console.error(error);
         process.exit(1);
+      } finally {
+        // Close each page when done with it, otherwise every rendered airport's map stays open in the browser until it runs out of memory
+        // This may fail if the browser was restarted above, but the page is gone at that point anyway
+        await page?.close().catch(() => {});
       }
     }
   }
