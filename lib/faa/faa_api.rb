@@ -211,7 +211,8 @@ module FaaApi
       Zip::File.open(archive_path) do |archive|
         # Extract each file in the archive to the destination directory
         archive.each do |file|
-          archive.extract(file, destination_directory: destination_directory)
+          # Archives don't always include entries for their directories so create any missing parent directories as needed
+          file.extract(destination_directory: destination_directory, create_parent_directories: true)
         rescue Zip::DestinationExistsError
           # Ignore the file if it already exists, we must have already extracted it
         end
