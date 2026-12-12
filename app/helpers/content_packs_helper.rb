@@ -10,12 +10,13 @@ module ContentPacksHelper
   end
 
   def content_pack_versioned_url(content_pack_id)
-    # Add the timestamp of the current content pack as a query param so if the CDN is used we bust its cache when a new content pack is issued
-    url = content_pack_path(content_pack_id, version: File.basename(ContentPacksCreator.path_for_content_pack(content_pack_id) || '').split('_').last)
+    # Serve the content pack from the CDN if it's configured (content packs are uploaded to S3 when created)
+    # The version is part of the filename so each new content pack has a new URL and bypasses the CDN's cache
+    if Rails.configuration.action_controller.asset_host.present?
+      key = ContentPacksCreator.cdn_key_for_content_pack(content_pack_id)
+      return "#{Rails.configuration.action_controller.asset_host}/#{key.split('/').map {|part| ERB::Util.url_encode(part)}.join('/')}" if key
+    end
 
-    # Serve the content pack from the CDN if its configured
-    url = "#{Rails.configuration.action_controller.asset_host}/#{url}" if Rails.configuration.action_controller.asset_host.present?
-
-    return url
+    return content_pack_path(content_pack_id, version: File.basename(ContentPacksCreator.path_for_content_pack(content_pack_id) || '').split('_').last)
   end
 end

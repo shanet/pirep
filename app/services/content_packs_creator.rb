@@ -60,7 +60,7 @@ class ContentPacksCreator
     @controller = ApplicationController.new
   end
 
-  def create_content_packs
+  def create_content_packs(upload_to_s3: Rails.env.production?)
     # Create a directory for the file if needed (this will be a normal directory in dev and a symlink to the EFS volume in production)
     FileUtils.mkdir_p(self.class.cache)
     FileUtils.mkdir_p(self.class.directory) if !File.exist?(self.class.directory) && !File.symlink?(self.class.directory)
@@ -75,10 +75,15 @@ class ContentPacksCreator
       report[content_pack_id] = create_content_pack(content_pack_id, content_pack_configuration, version, content_pack_path)
 
       # Move the content pack out of the working/cache directory and to live directory
-      FileUtils.mv(content_pack_path, path_for_content_pack(content_pack_id, version))
+      live_path = path_for_content_pack(content_pack_id, version)
+      FileUtils.mv(content_pack_path, live_path)
+
+      # Content packs are too large to be served through API Gateway so they're downloaded from S3 via the CDN instead in production
+      upload_content_pack(live_path) if upload_to_s3
     end
 
     delete_old_content_packs!(version)
+    delete_old_uploaded_content_packs!(version) if upload_to_s3
 
     self.class.log("Content pack rendering report: #{report}")
     return report
@@ -140,6 +145,15 @@ class ContentPacksCreator
 
   def self.path_for_content_pack(content_pack_id)
     return Dir.glob(File.join(directory, "pirep_#{content_pack_id}_*.zip")).first
+  end
+
+  def self.cdn_key_for_content_pack(content_pack_id)
+    path = path_for_content_pack(content_pack_id)
+    return (path ? File.join(cdn_key_prefix, File.basename(path)) : nil)
+  end
+
+  def self.cdn_key_prefix
+    return File.join(Rails.configuration.cdn_content_path, 'content_packs')
   end
 
   def self.content_pack_file_size(content_pack_id)
@@ -214,6 +228,36 @@ private
 
       self.class.log("Deleting old content pack: #{file}")
       File.unlink(file)
+    end
+  end
+
+  def upload_content_pack(path)
+    key = File.join(self.class.cdn_key_prefix, File.basename(path))
+    self.class.log("Uploading content pack to S3 with key #{key}")
+
+    response = File.open(path, 'rb') do |file|
+      Aws::S3::Client.new.put_object(
+        body: file,
+        bucket: Rails.configuration.asset_bucket,
+        # Each version has its own key so it can be cached indefinitely
+        cache_control: 'public, max-age=31536000, immutable',
+        content_disposition: "attachment; filename=\"#{File.basename(path)}\"",
+        content_type: 'application/zip',
+        key: key
+      )
+    end
+
+    raise("Failed to upload content pack #{key}: #{response.to_h}") unless response.etag
+  end
+
+  def delete_old_uploaded_content_packs!(current_version)
+    s3 = Aws::S3::Client.new
+
+    s3.list_objects_v2(bucket: Rails.configuration.asset_bucket, prefix: "#{self.class.cdn_key_prefix}/").contents.each do |object|
+      next if current_version.in?(object.key)
+
+      self.class.log("Deleting old uploaded content pack: #{object.key}")
+      s3.delete_object(bucket: Rails.configuration.asset_bucket, key: object.key)
     end
   end
 
