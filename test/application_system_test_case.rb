@@ -1,5 +1,30 @@
 require 'test_helper'
 
+# Chrome 158 rejects the `*` origin Capybara uses to clear storage when resetting sessions so clear all cookies and the app server's
+# storage instead. This can be removed once Capybara has a fix for it: https://github.com/teamcapybara/capybara/issues/2865
+if Gem::Version.new(Capybara::VERSION) > Gem::Version.new('3.40.0')
+  raise('Check if https://github.com/teamcapybara/capybara/issues/2865 is fixed and remove this workaround if so')
+end
+
+module ChromeDriverClearStorageWorkaround
+  def execute_cdp(command, params={})
+    if command == 'Storage.clearDataForOrigin' && params[:origin] == '*'
+      super('Network.clearBrowserCookies')
+
+      server = Capybara.current_session.server
+      return unless server
+
+      params = params.merge(origin: server.base_url)
+    end
+
+    super
+  end
+end
+
+require 'capybara/selenium/driver'
+require 'capybara/selenium/driver_specializations/chrome_driver'
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeDriverClearStorageWorkaround)
+
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # Disable parallel execution for system tests to avoid resource contention
   parallelize(workers: 1)
