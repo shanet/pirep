@@ -1,4 +1,10 @@
-<% read_only = defined?(read_only) && read_only %>
+<%
+  read_only = defined?(read_only) && read_only
+
+  # Old airport versions may not have landing rights set
+  landing_rights_type = Airport::LANDING_RIGHTS_TYPES[@airport.landing_rights]
+  return unless landing_rights_type
+%>
 
 <% if !@airport.authoritative? && @airport.landing_rights == :public_ %>
   <div class="alert alert-warning mb-3">
@@ -7,13 +13,13 @@
 <% end %>
 
 <div class="landing-rights d-flex <%= read_only ? 'mb-3' : '' %>">
-  <div class="icon text-center d-flex justify-content-center align-items-center theme-<%= Airport::LANDING_RIGHTS_TYPES[@airport.landing_rights][:color] %>">
-    <i class="fas fa-<%= Airport::LANDING_RIGHTS_TYPES[@airport.landing_rights][:icon] %>"></i>
+  <div class="icon text-center d-flex justify-content-center align-items-center theme-<%= landing_rights_type[:color] %>">
+    <i class="fas fa-<%= landing_rights_type[:icon] %>"></i>
   </div>
 
   <div class="label bg-secondary-subtle flex-fill p-2">
     <div>
-      Access: <%= Airport::LANDING_RIGHTS_TYPES[@airport.landing_rights][:long_description] %>
+      Access: <%= landing_rights_type[:long_description] %>
     </div>
 
     <% unless read_only %>
@@ -25,7 +31,7 @@
             Is this airport privately owned but open to the public with or without restrictions? Or perhaps the owner is simply happy for pilots to stop by with prior permission?
           <% end %>
         <% elsif @airport.landing_rights == :restricted && @airport.landing_requirements.present? %>
-          <%= Airport::LANDING_RIGHTS_TYPES[@airport.landing_rights][:short_requirements_label] %>: <%= @airport.landing_requirements %>
+          <%= landing_rights_type[:short_requirements_label] %>: <%= @airport.landing_requirements %>
         <% elsif @airport.ownership_type.to_sym == :PR && @airport.landing_rights == :public_ %>
           This airport is privately owned but open to the public.
        <% end %>
